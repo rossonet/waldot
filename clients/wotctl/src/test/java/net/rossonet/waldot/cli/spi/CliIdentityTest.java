@@ -40,6 +40,9 @@ class CliIdentityTest {
 	void helpOfTheDistributionInTheRootHelp() {
 		assertEquals(List.of("a", "", "b"), CliIdentity.lines("a\n\nb\n"));
 		assertEquals(List.of(), CliIdentity.lines(" "));
+		// the indentation of the first example stays
+		assertEquals(List.of("  # stato", "  logica status"),
+				CliIdentity.lines("\n  # stato\n  logica status\n"));
 		final Result core = CliTestSupport.run("--help");
 		CliIdentity.set(CliIdentity.of("logica", "logica - console", null)
 				.withHelp(List.of("Comandi della distribuzione: status, llm."),

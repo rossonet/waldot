@@ -32,7 +32,7 @@ wotctl snapshot import --help
 ./gradlew :wotctl:shadowJar                     # fat jar eseguibile
 java -jar waldot/clients/wotctl/build/libs/wotctl.jar --help
 
-./gradlew :wotctl:installDist                   # distribuzione con lo script 'wotctl'
+./gradlew :wotctl:installDist                   # distribuzione in build/install/wotctl
 waldot/clients/wotctl/build/install/wotctl/bin/wotctl about
 ```
 
@@ -92,7 +92,7 @@ public class AcmePlugin implements WotctlPlugin {
   (connessione, `-o`, codici di uscita) o `CommandGroup`, e ricevono la guida in italiano, i
   codici di uscita e l'autocompletamento del core. `wotctl --version` elenca i plugin.
 - **Distribuzione**: il binario nativo non carica jar a runtime, quindi i plugin entrano in build.
-  Un modulo di distribuzione dipende da `wotctl` e dai plugin e applica `gradle/wotctl-cli.gradle`,
+  Un modulo di distribuzione dipende dal progetto `:wotctl` e dai plugin e applica `gradle/wotctl-cli.gradle`,
   ottenendo fat jar, installDist con lo script di completamento, binario nativo e archivio.
 - **Nome dell'eseguibile**: una distribuzione può avere un nome proprio (`ext.cliName`, con
   `cliDescription` e `cliMcpName`): il build scrive la risorsa
@@ -293,7 +293,7 @@ Test:
 
 Il modulo dipende solo da `waldot-client` (e da `waldot-deps`). Non deve
 dipendere da `waldot-namespace`: Eclipse segnalerebbe un ciclo, perché
-`waldot-namespace` usa `wotctl` nei suoi test.
+`waldot-namespace` usa il progetto `:wotctl` nei suoi test.
 
 ## Licenza
 

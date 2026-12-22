@@ -72,12 +72,17 @@ public final class CliIdentity {
 						lines(properties.getProperty("help-examples")));
 	}
 
-	/** Lines of a property ('\n' between the lines), empty if not set. */
+	/**
+	 * Lines of a property ('\n' between the lines), empty if not set; without
+	 * the blank lines at the start and at the end, with the indentation of the
+	 * lines (the examples start with two spaces).
+	 */
 	static List<String> lines(final String value) {
 		if (value == null || value.isBlank()) {
 			return List.of();
 		}
-		return Arrays.asList(value.strip().split("\n", -1));
+		return Arrays.asList(value.replaceAll("^(\\s*\\n)+", "").stripTrailing()
+				.split("\n", -1));
 	}
 
 	/**
