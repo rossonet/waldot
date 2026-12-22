@@ -110,6 +110,10 @@ public abstract class ClientCommand implements Callable<Integer> {
 		validate();
 		final Printer printer = new Printer(spec.commandLine().getOut(),
 				format);
+		final Integer offline = runWithoutConnection(printer);
+		if (offline != null) {
+			return offline;
+		}
 		final WaldOTAgentClientConfiguration configuration = connectionOptions
 				.toConfiguration(spec.commandLine());
 		configure(configuration);
@@ -139,6 +143,18 @@ public abstract class ClientCommand implements Callable<Integer> {
 				// shutdown in progress
 			}
 		}
+	}
+
+	/**
+	 * Runs the command without connecting when its options ask for a local
+	 * operation only (for example writing example files).
+	 *
+	 * @return the exit code, or null to connect and run
+	 *         {@link #execute(WaldotClient, Printer)}
+	 */
+	protected Integer runWithoutConnection(final Printer printer)
+			throws Exception {
+		return null;
 	}
 
 	/** Customizes the configuration before the connection. */

@@ -13,6 +13,9 @@
 //   ext.nativeDistName     (optional) prefix of the archive of the native binary, default cliName
 //   ext.cliDescription     (optional) one-line description of the distribution (help, --version)
 //   ext.cliMcpName         (optional) name of the MCP server ('mcp' command), default cliName
+//   ext.cliHelpIntro       (optional) lines added to the description of the root help
+//                          (the commands of the distribution)
+//   ext.cliHelpExamples    (optional) lines added to the examples of the root help
 // With a cliName other than 'wotctl' or a description, the build writes the
 // resource net/rossonet/waldot/cli/cli-identity.properties (CliIdentity): the
 // texts, the completion, the version and the messages use the name of the
@@ -40,6 +43,8 @@ def cliMainClass = project.ext.cliMainClass
 def nativeDistName = project.ext.has('nativeDistName') ? project.ext.nativeDistName : cliName
 def cliDescription = project.ext.has('cliDescription') ? project.ext.cliDescription : ''
 def cliMcpName = project.ext.has('cliMcpName') ? project.ext.cliMcpName : cliName
+def cliHelpIntro = project.ext.has('cliHelpIntro') ? project.ext.cliHelpIntro.join('\n') : ''
+def cliHelpExamples = project.ext.has('cliHelpExamples') ? project.ext.cliHelpExamples.join('\n') : ''
 
 // nearest git directory going up from a directory (".git" directory, or the
 // "gitdir:" file of a submodule or worktree), null without a repository
@@ -134,6 +139,8 @@ if (cliName != 'wotctl' || cliDescription) {
         inputs.property('name', cliName)
         inputs.property('description', cliDescription)
         inputs.property('mcpName', cliMcpName)
+        inputs.property('helpIntro', cliHelpIntro)
+        inputs.property('helpExamples', cliHelpExamples)
         inputs.property('git', cliGit)
         outputs.file(output)
         doLast {
@@ -141,6 +148,12 @@ if (cliName != 'wotctl' || cliDescription) {
             properties.setProperty('name', cliName)
             properties.setProperty('description', cliDescription)
             properties.setProperty('mcp-name', cliMcpName)
+            if (cliHelpIntro) {
+                properties.setProperty('help-intro', cliHelpIntro)
+            }
+            if (cliHelpExamples) {
+                properties.setProperty('help-examples', cliHelpExamples)
+            }
             cliGit.each { key, value -> properties.setProperty(key, value) }
             def file = output.get().asFile
             file.parentFile.mkdirs()

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,32 @@ class CliIdentityTest {
 		assertEquals("WOTCTL_MCP_ARGS", identity.envName("MCP_ARGS"));
 		final Result help = CliTestSupport.run("query", "--help");
 		assertTrue(help.out().contains("wotctl query \"g.V().count()\""), help.out());
+	}
+
+	@Test
+	void helpOfTheDistributionInTheRootHelp() {
+		assertEquals(List.of("a", "", "b"), CliIdentity.lines("a\n\nb\n"));
+		assertEquals(List.of(), CliIdentity.lines(" "));
+		final Result core = CliTestSupport.run("--help");
+		CliIdentity.set(CliIdentity.of("logica", "logica - console", null)
+				.withHelp(List.of("Comandi della distribuzione: status, llm."),
+						List.of("  # stato dell'RTU", "  logica status")));
+		final Result root = CliTestSupport.run("--help");
+		assertEquals(0, root.exitCode(), root.err());
+		final String out = root.out();
+		assertTrue(out.contains("Comandi della distribuzione: status, llm."), out);
+		// the intro after the description of wotctl, before the options
+		assertTrue(out.indexOf("Comandi della distribuzione")
+				> out.indexOf("logica help COMANDO"), out);
+		assertTrue(out.indexOf("Comandi della distribuzione")
+				< out.indexOf("Opzioni:"), out);
+		// the examples after the ones of wotctl
+		assertTrue(out.endsWith("  # stato dell'RTU\n  logica status\n\n")
+				|| out.contains("  # stato dell'RTU\n  logica status\n"), out);
+		assertTrue(out.indexOf("logica status") > out.indexOf("rossonet/waldot-client"),
+				out);
+		// the core has none of them
+		assertFalse(core.out().contains("Comandi della distribuzione"), core.out());
 	}
 
 	@Test

@@ -330,6 +330,33 @@ public class WaldotCli implements Callable<Integer> {
 	}
 
 	/**
+	 * Adds to the help of the root command the lines of the distribution: the
+	 * intro after the description, the examples at the end of the footer.
+	 */
+	static void addHelpOfTheDistribution(final CommandLine commandLine,
+			final CliIdentity identity) {
+		final var usage = commandLine.getCommandSpec().usageMessage();
+		if (!identity.helpIntro().isEmpty()) {
+			final List<String> description = new ArrayList<>(
+					List.of(usage.description()));
+			description.add("");
+			description.addAll(identity.helpIntro());
+			usage.description(description.toArray(String[]::new));
+		}
+		if (!identity.helpExamples().isEmpty()) {
+			final List<String> footer = new ArrayList<>(
+					List.of(usage.footer()));
+			while (!footer.isEmpty() && footer.getLast().isEmpty()) {
+				footer.removeLast();
+			}
+			footer.add("");
+			footer.addAll(identity.helpExamples());
+			footer.add("");
+			usage.footer(footer.toArray(String[]::new));
+		}
+	}
+
+	/**
 	 * Creates the command line with the commands of the plugins on the
 	 * classpath, the Italian texts, the exception handlers and the given output
 	 * streams (used also by the tests).
@@ -358,6 +385,7 @@ public class WaldotCli implements Callable<Integer> {
 			commandLine.getCommandSpec().usageMessage()
 					.header(identity.description(), "");
 		}
+		addHelpOfTheDistribution(commandLine, identity);
 		// before the settings below, that apply only to the subcommands already
 		// present
 		PluginLoader.register(commandLine, plugins);

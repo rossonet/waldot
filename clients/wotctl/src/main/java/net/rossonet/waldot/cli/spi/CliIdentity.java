@@ -5,6 +5,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 
@@ -13,9 +15,11 @@ import java.util.Properties;
  * with plugins (for example {@code wotctl-clarabella}) builds an executable
  * with another name. The distribution writes the resource {@link #RESOURCE}
  * at build time (keys {@code name}, {@code description}, {@code mcp-name},
- * and the commit of the repository of the distribution:
- * {@code git.commit.id.abbrev}, {@code git.commit.time}); without the resource
- * the identity is the one of {@code wotctl}.
+ * the commit of the repository of the distribution:
+ * {@code git.commit.id.abbrev}, {@code git.commit.time}, and the lines added
+ * to the help of the root command: {@code help-intro}, {@code help-examples},
+ * separated by '\n'); without the resource the identity is the one of
+ * {@code wotctl}.
  *
  * <p>
  * The texts of the commands use the picocli variable
@@ -63,7 +67,17 @@ public final class CliIdentity {
 				properties.getProperty("description"),
 				properties.getProperty("mcp-name"),
 				properties.getProperty("git.commit.id.abbrev"),
-				properties.getProperty("git.commit.time"));
+				properties.getProperty("git.commit.time"))
+				.withHelp(lines(properties.getProperty("help-intro")),
+						lines(properties.getProperty("help-examples")));
+	}
+
+	/** Lines of a property ('\n' between the lines), empty if not set. */
+	static List<String> lines(final String value) {
+		if (value == null || value.isBlank()) {
+			return List.of();
+		}
+		return Arrays.asList(value.strip().split("\n", -1));
 	}
 
 	/**
@@ -91,7 +105,8 @@ public final class CliIdentity {
 						? cleanName
 						: mcpName.trim(),
 				commit == null ? "" : commit.trim(),
-				commitTime == null ? "" : commitTime.trim());
+				commitTime == null ? "" : commitTime.trim(), List.of(),
+				List.of());
 	}
 
 	/**
@@ -108,18 +123,25 @@ public final class CliIdentity {
 
 	private final String description;
 
+	private final List<String> helpExamples;
+
+	private final List<String> helpIntro;
+
 	private final String mcpName;
 
 	private final String name;
 
 	private CliIdentity(final String name, final String description,
 			final String mcpName, final String commit,
-			final String commitTime) {
+			final String commitTime, final List<String> helpIntro,
+			final List<String> helpExamples) {
 		this.name = name;
 		this.description = description;
 		this.mcpName = mcpName;
 		this.commit = commit;
 		this.commitTime = commitTime;
+		this.helpIntro = List.copyOf(helpIntro);
+		this.helpExamples = List.copyOf(helpExamples);
 	}
 
 	/**
@@ -169,6 +191,22 @@ public final class CliIdentity {
 		return name.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "_");
 	}
 
+	/**
+	 * Lines of examples added to the help of the root command (after the ones
+	 * of wotctl), empty for the core.
+	 */
+	public List<String> helpExamples() {
+		return helpExamples;
+	}
+
+	/**
+	 * Lines added to the description of the root command (the commands of the
+	 * distribution), empty for the core.
+	 */
+	public List<String> helpIntro() {
+		return helpIntro;
+	}
+
 	/** Name of the MCP server ({@code wotctl mcp}): by default the name. */
 	public String mcpName() {
 		return mcpName;
@@ -177,6 +215,16 @@ public final class CliIdentity {
 	/** Name of the executable ({@code wotctl} for the core). */
 	public String name() {
 		return name;
+	}
+
+	/**
+	 * The same identity with the lines added to the help of the root command.
+	 */
+	public CliIdentity withHelp(final List<String> intro,
+			final List<String> examples) {
+		return new CliIdentity(name, description, mcpName, commit, commitTime,
+				intro == null ? List.of() : intro,
+				examples == null ? List.of() : examples);
 	}
 
 	@Override

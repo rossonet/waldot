@@ -11,11 +11,68 @@ import org.junit.jupiter.api.Test;
 import net.rossonet.waldot.cli.CliTestSupport;
 import net.rossonet.waldot.cli.CliTestSupport.Result;
 import net.rossonet.waldot.cli.support.Completions;
+import picocli.CommandLine;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.Option;
 
 /**
  * {@code wotctl completion} and the candidates of the options.
  */
 class CompletionCommandTest {
+
+	@Command(name = "prova", subcommands = Sub.class)
+	static class Root {
+
+		@Option(names = {"-v", "--verbose"})
+		boolean[] verbose;
+	}
+
+	@Command(name = "sotto-comando")
+	static class Sub {
+
+		@Option(names = "--auto-snapshot", negatable = true, defaultValue = "true")
+		boolean autoSnapshot;
+
+		@Option(names = "--nome")
+		String name;
+
+		@Option(names = {"-v", "--verbose"})
+		boolean[] verbose;
+	}
+
+	/** Body of a function of the script. */
+	private static String function(final String script, final String name) {
+		final int start = script.indexOf("function " + name + "() {");
+		assertTrue(start >= 0, name);
+		return script.substring(start, script.indexOf("\n}", start));
+	}
+
+	@Test
+	void fixesOfThePicocliScript() {
+		final String script = CompletionCommand.script("prova",
+				new CommandLine(new Root()));
+		assertEquals("_picocli_prova_sottocomando",
+				CompletionCommand.functionName(List.of("prova", "sotto-comando")));
+		final String sub = function(script, "_picocli_prova_sottocomando");
+		// -v has no value: a flag, and after it TAB goes on
+		assertTrue(sub.contains("local flag_opts=\"'--auto-snapshot' '-v' '--verbose' '--no-auto-snapshot'\""),
+				sub);
+		assertTrue(sub.contains("local arg_opts=\"'--nome'\""), sub);
+		assertTrue(!sub.contains("'-v'|'--verbose')"), sub);
+		assertTrue(sub.contains("'--nome')"), sub);
+		final String root = function(script, "_picocli_prova");
+		assertTrue(root.contains("local flag_opts=\"'-v' '--verbose'\""), root);
+		assertTrue(root.contains("local arg_opts=\"\""), root);
+	}
+
+	@Test
+	void verboseIsAFlagInTheScriptOfWotctl() {
+		final String script = CliTestSupport.run("completion").out();
+		final String query = function(script, "_picocli_wotctl_query");
+		assertTrue(query.contains("'-v' '--verbose'"), query);
+		assertTrue(!query.contains("'-v'|'--verbose')"), query);
+		assertTrue(!script.contains("'-v'|'--verbose')"), "-v never waits for a value");
+	}
 
 	private static List<String> candidates(final Iterable<String> iterable) {
 		return StreamSupport.stream(iterable.spliterator(), false).toList();
