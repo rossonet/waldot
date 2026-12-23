@@ -97,6 +97,18 @@ public class ConnectionOptions {
 			"Variabile: WALDOT_COMMANDS_ROOT."})
 	String commandsRoot = env("WALDOT_COMMANDS_ROOT");
 
+	/**
+	 * System property with the endpoints of the transports of the plugins
+	 * for the help of {@code --endpoint} (set by {@code WaldotCli}).
+	 */
+	public static final String TRANSPORTS_PROPERTY = "wotctl.endpoint.transports";
+
+	/** Text of {@link #TRANSPORTS_PROPERTY} for the examples of the transports. */
+	public static String transportsHelp(final String examples) {
+		return examples == null || examples.isBlank() ? ""
+				: "\nAnche gli endpoint dei plugin: " + examples + ".";
+	}
+
 	@Option(names = "--connect-timeout", paramLabel = "DURATA", order = 14, description = {
 			"Tempo massimo per la connessione (predefinito 10s). Le durate si scrivono",
 			"come 500ms, 10s, 2m, 1h, 1m30s, PT10S o come numero di secondi.",
@@ -104,8 +116,8 @@ public class ConnectionOptions {
 	String connectTimeout = env("WALDOT_CONNECT_TIMEOUT");
 
 	@Option(names = "--endpoint", paramLabel = "URL", order = 1, description = {
-			"Endpoint OPC UA del server WaldOT (predefinito: ${DEFAULT-VALUE}), oppure un",
-			"endpoint con lo schema di un trasporto dei plugin (EndpointTransport).",
+			"Endpoint OPC UA del server WaldOT (predefinito: ${DEFAULT-VALUE}).${sys:"
+					+ ConnectionOptions.TRANSPORTS_PROPERTY + ":-}",
 			"Variabile: WALDOT_ENDPOINT."})
 	String endpoint = env("WALDOT_ENDPOINT", DEFAULT_ENDPOINT);
 

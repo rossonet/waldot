@@ -95,7 +95,8 @@ public class AcmePlugin implements WotctlPlugin {
   `ClientCommand` (e `session_open` del server MCP) apre il canale, si collega al suo endpoint
   locale e forza sull'endpoint scoperto l'host e la porta del canale
   (`--force-endpoint-url` accetta `HOST`, `HOST:PORTA` o un URL); il canale si chiude con il
-  client.
+  client. `example()` (per esempio `ice://<rtu>`) compare nella guida di `--endpoint`
+  ("Anche gli endpoint dei plugin: ...").
 - **Comportamento**: i comandi sono normali comandi picocli. Estendono `ClientCommand`
   (connessione, `-o`, codici di uscita) o `CommandGroup`, e ricevono la guida in italiano, i
   codici di uscita e l'autocompletamento del core. `wotctl --version` elenca i plugin.

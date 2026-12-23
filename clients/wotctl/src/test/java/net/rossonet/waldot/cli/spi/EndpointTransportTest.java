@@ -28,6 +28,16 @@ class EndpointTransportTest extends CommandTestBase {
 	}
 
 	@Test
+	void examplesInTheHelpOfEndpoint() {
+		assertEquals("fake://<nome>", EndpointTransport.examples());
+		final Result help = run("about", "--help");
+		assertEquals(0, help.exitCode(), help.err());
+		assertTrue(help.out().replaceAll("\\s+", " ")
+				.contains("Anche gli endpoint dei plugin: fake://<nome>."),
+				help.out());
+	}
+
+	@Test
 	void find() {
 		assertNull(EndpointTransport.find("opc.tcp://localhost:12686/waldot"));
 		assertNull(EndpointTransport.find("localhost:12686"));

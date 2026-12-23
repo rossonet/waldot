@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
+import java.util.StringJoiner;
 
 /**
  * Transport of an endpoint with a scheme other than {@code opc.tcp}, provided
@@ -90,4 +91,29 @@ public interface EndpointTransport {
 
 	/** Scheme handled, lower case without {@code ://}, e.g. {@code ice}. */
 	String scheme();
+
+	/**
+	 * Example of an endpoint of this transport for the help of
+	 * {@code --endpoint}, e.g. {@code ice://<rtu>}.
+	 */
+	default String example() {
+		return scheme() + "://...";
+	}
+
+	/**
+	 * Examples of the endpoints of the transports of the plugins, separated
+	 * by commas; empty without transports (or if they cannot be loaded).
+	 */
+	static String examples() {
+		final StringJoiner examples = new StringJoiner(", ");
+		try {
+			for (final EndpointTransport transport : ServiceLoader
+					.load(EndpointTransport.class)) {
+				examples.add(transport.example());
+			}
+		} catch (final ServiceConfigurationError e) {
+			// reported when the endpoint is used
+		}
+		return examples.toString();
+	}
 }

@@ -34,10 +34,12 @@ import net.rossonet.waldot.cli.commands.SubscribeCommand;
 import net.rossonet.waldot.cli.commands.VertexCommand;
 import net.rossonet.waldot.cli.commands.WriteCommand;
 import net.rossonet.waldot.cli.spi.CliIdentity;
+import net.rossonet.waldot.cli.spi.EndpointTransport;
 import net.rossonet.waldot.cli.spi.PluginLoader;
 import net.rossonet.waldot.cli.spi.PluginVersion;
 import net.rossonet.waldot.cli.spi.WotctlPlugin;
 import net.rossonet.waldot.cli.support.CliException;
+import net.rossonet.waldot.cli.support.ConnectionOptions;
 import net.rossonet.waldot.cli.support.ExitCodes;
 import net.rossonet.waldot.cli.support.VisibleSubcommands;
 import net.rossonet.waldot.client.api.WaldotClientException;
@@ -376,6 +378,9 @@ public class WaldotCli implements Callable<Integer> {
 	 */
 	public static CommandLine newCommandLine(final PrintWriter out,
 			final PrintWriter err, final List<WotctlPlugin> plugins) {
+		// help of --endpoint with the schemes of the transports of the plugins
+		System.setProperty(ConnectionOptions.TRANSPORTS_PROPERTY,
+				ConnectionOptions.transportsHelp(EndpointTransport.examples()));
 		final CommandLine commandLine = new CommandLine(new WaldotCli());
 		// name of the executable (wotctl, or the one of a distribution with
 		// plugins): the texts use ${ROOT-COMMAND-NAME}

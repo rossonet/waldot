@@ -55,6 +55,11 @@ public final class FakeEndpointTransport implements EndpointTransport {
 	}
 
 	@Override
+	public String example() {
+		return "fake://<nome>";
+	}
+
+	@Override
 	public String scheme() {
 		return "fake";
 	}
