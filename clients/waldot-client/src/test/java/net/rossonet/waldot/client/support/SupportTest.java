@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -32,8 +34,12 @@ import org.eclipse.milo.opcua.stack.core.types.builtin.NodeId;
 import org.eclipse.milo.opcua.stack.core.types.builtin.Variant;
 import org.eclipse.milo.opcua.stack.core.types.structured.EndpointDescription;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import net.rossonet.waldot.client.api.command.ArgumentDescriptor;
+import net.rossonet.waldot.client.v1.DefaultWaldOTAgentClientConfigurationV1;
+import net.rossonet.waldot.utils.SslHelper;
+import net.rossonet.waldot.utils.SslHelper.KeyStoreHelper;
 import net.rossonet.waldot.client.api.graph.ElementDescription;
 
 /** Unit tests of the support classes: backoff, conversions, JSON parsing. */
@@ -53,6 +59,30 @@ class SupportTest {
 				OpcClientConfigurator.forceUrl(endpoint, "127.0.0.1:41234").getEndpointUrl());
 		assertEquals("opc.tcp://127.0.0.1:41234/waldot",
 				OpcClientConfigurator.forceUrl(endpoint, "opc.tcp://127.0.0.1:41234/altro").getEndpointUrl());
+	}
+
+	/**
+	 * The server checks that the URI of the client certificate is the
+	 * application URI (SignAndEncrypt): the self-signed certificate has it,
+	 * also when the keystore has one created without it.
+	 */
+	@Test
+	void selfSignedCertificateWithTheApplicationUri(@TempDir final Path dir) throws Exception {
+		final DefaultWaldOTAgentClientConfigurationV1 configuration = new DefaultWaldOTAgentClientConfigurationV1();
+		final Path keystore = dir.resolve("client.ks");
+		configuration.setKeyStorePath(keystore.toString());
+		configuration.setKeyStorePassword("password");
+		final String uri = configuration.getApplicationUri();
+		final KeyStoreHelper helper = new KeyStoreHelper(keystore.toString(), "password");
+		assertTrue(helper.createSelfSignedCertificate(OpcClientConfigurator.SELFSIGNED_CERTIFICATE_ALIAS, "old", "o",
+				"u", "l", "s", "IT", null, "localhost", "127.0.0.1", "localhost"));
+		assertTrue(SslHelper.getSanUri(helper.getCertificate(OpcClientConfigurator.SELFSIGNED_CERTIFICATE_ALIAS))
+				.isEmpty());
+		assertEquals(uri, SslHelper.getSanUri(new OpcClientConfigurator(configuration).certificate()).orElse(null));
+		// already right: kept
+		final byte[] before = Files.readAllBytes(keystore);
+		assertEquals(uri, SslHelper.getSanUri(new OpcClientConfigurator(configuration).certificate()).orElse(null));
+		assertArrayEquals(before, Files.readAllBytes(keystore));
 	}
 
 	@Test

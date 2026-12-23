@@ -27,6 +27,7 @@ import org.slf4j.LoggerFactory;
 import net.rossonet.waldot.client.api.AuthenticationMode;
 import net.rossonet.waldot.client.api.WaldOTAgentClientConfiguration;
 import net.rossonet.waldot.utils.LogHelper;
+import net.rossonet.waldot.utils.SslHelper;
 import net.rossonet.waldot.utils.SslHelper.KeyStoreHelper;
 
 /**
@@ -81,6 +82,9 @@ public final class OpcClientConfigurator {
 		// be sent to the server in CreateSession)
 		if (certificate != null && configuration.getSecurityPolicy() != SecurityPolicy.None) {
 			config.setCertificate(certificate);
+			// Milo 1.x signs and encrypts with the chain: without it
+			// "no certificate chain configured" and no secure channel
+			config.setCertificateChain(new X509Certificate[] { certificate });
 		}
 		if (configuration.isForceCertificateValidator()) {
 			config.setCertificateValidator(trustAllValidator());
@@ -134,21 +138,34 @@ public final class OpcClientConfigurator {
 	}
 
 	private void ensureCertificate() {
+		final String applicationUri = configuration.getApplicationUri();
 		try {
-			if (certificateHelper.hasCertificate(SELFSIGNED_CERTIFICATE_ALIAS)
-					|| certificateHelper.hasCertificate(SIGNED_CERTIFICATE_ALIAS)) {
-				logger.debug("Certificate already exists in keystore, using it");
+			if (certificateHelper.hasCertificate(SIGNED_CERTIFICATE_ALIAS)) {
+				logger.debug("Signed certificate in keystore, using it");
 				return;
+			}
+			if (certificateHelper.hasCertificate(SELFSIGNED_CERTIFICATE_ALIAS)) {
+				// the server checks that the URI of the certificate is the
+				// application URI (SignAndEncrypt): the self-signed
+				// certificates created without it are created again
+				if (applicationUri == null || applicationUri.equals(SslHelper
+						.getSanUri(certificateHelper.getCertificate(SELFSIGNED_CERTIFICATE_ALIAS)).orElse(null))) {
+					logger.debug("Certificate already exists in keystore, using it");
+					return;
+				}
+				logger.info("Self-signed certificate in keystore {} without the application URI {}, creating it again",
+						configuration.getKeyStorePath(), applicationUri);
+			} else {
+				logger.info("Certificate not found in keystore {}, creating a self-signed certificate",
+						configuration.getKeyStorePath());
 			}
 		} catch (final Exception e) {
 			logger.error("Error while checking certificate in keystore: {}", LogHelper.stackTraceToString(e, 5));
 		}
-		logger.info("Certificate not found in keystore {}, creating a self-signed certificate",
-				configuration.getKeyStorePath());
 		certificateHelper.createSelfSignedCertificate(SELFSIGNED_CERTIFICATE_ALIAS, configuration.getAgentUniqueName(),
 				configuration.getGenerateCertOrganization(), configuration.getGenerateCertUnit(),
 				configuration.getGenerateCertLocality(), configuration.getGenerateCertState(),
-				configuration.getGenerateCertCountry(), null, configuration.getGenerateCertDns(),
+				configuration.getGenerateCertCountry(), applicationUri, configuration.getGenerateCertDns(),
 				configuration.getGenerateCertIp(), configuration.getGenerateCertDnsAlias());
 	}
 
