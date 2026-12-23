@@ -205,6 +205,28 @@ public final class OpcClientConfigurator {
 	}
 
 	/**
+	 * Replaces host, and port when given, of the URL of a discovered endpoint:
+	 * {@code host}, {@code host:port} or a URL {@code opc.tcp://host:port/...}
+	 * (the path of the server is kept). The port is needed when the server is
+	 * reached through a forwarded port (for example a tunnel on loopback).
+	 */
+	static EndpointDescription forceUrl(final EndpointDescription endpoint,
+			final String forced) {
+		final String value = forced.trim();
+		if (value.contains("://")) {
+			return EndpointUtil.updateUrl(endpoint, EndpointUtil.getHost(value),
+					EndpointUtil.getPort(value));
+		}
+		final int colon = value.lastIndexOf(':');
+		if (colon > 0 && value.indexOf(':') == colon
+				&& value.substring(colon + 1).matches("[0-9]{1,5}")) {
+			return EndpointUtil.updateUrl(endpoint, value.substring(0, colon),
+					Integer.parseInt(value.substring(colon + 1)));
+		}
+		return EndpointUtil.updateUrl(endpoint, value);
+	}
+
+	/**
 	 * Selects the endpoint with the configured security policy and mode,
 	 * replacing its URL when {@code forceDiscoveredEndpointUrl} is set.
 	 *
@@ -222,7 +244,7 @@ public final class OpcClientConfigurator {
 				final String forced = configuration.getForceDiscoveredEndpointUrl();
 				if (forced != null && !forced.isEmpty()) {
 					logger.warn("force discovery endpoint URL: {}", forced);
-					return EndpointUtil.updateUrl(e, forced);
+					return forceUrl(e, forced);
 				}
 				return e;
 			}

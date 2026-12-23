@@ -1,6 +1,8 @@
 package net.rossonet.waldot.cli.support;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,6 +15,7 @@ import org.eclipse.milo.opcua.stack.core.types.enumerated.MessageSecurityMode;
 
 import net.rossonet.waldot.client.api.WaldOTAgentClientConfiguration;
 import net.rossonet.waldot.client.api.WaldotClientConfigurationBuilder;
+import net.rossonet.waldot.cli.spi.EndpointTransport;
 import picocli.CommandLine;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.ParameterException;
@@ -101,12 +104,14 @@ public class ConnectionOptions {
 	String connectTimeout = env("WALDOT_CONNECT_TIMEOUT");
 
 	@Option(names = "--endpoint", paramLabel = "URL", order = 1, description = {
-			"Endpoint OPC UA del server WaldOT (predefinito: ${DEFAULT-VALUE}).",
+			"Endpoint OPC UA del server WaldOT (predefinito: ${DEFAULT-VALUE}), oppure un",
+			"endpoint con lo schema di un trasporto dei plugin (EndpointTransport).",
 			"Variabile: WALDOT_ENDPOINT."})
 	String endpoint = env("WALDOT_ENDPOINT", DEFAULT_ENDPOINT);
 
 	@Option(names = "--force-endpoint-url", paramLabel = "URL", order = 11, description = {
-			"Sostituisce l'URL dell'endpoint scoperto (server dietro NAT o in un container).",
+			"Sostituisce host (HOST), host e porta (HOST:PORTA) o l'URL (opc.tcp://HOST:PORTA/...)",
+			"dell'endpoint scoperto (server dietro NAT, in un container o su una porta inoltrata).",
 			"Variabile: WALDOT_FORCE_ENDPOINT_URL."})
 	String forceEndpointUrl = env("WALDOT_FORCE_ENDPOINT_URL");
 
@@ -235,18 +240,73 @@ public class ConnectionOptions {
 	}
 
 	/**
+	 * Opens the transport of an endpoint with a scheme of a plugin (for
+	 * example {@code ice://}): the channel is passed to
+	 * {@link #toConfiguration(CommandLine, EndpointTransport.Channel)} and
+	 * closed by the caller after the client.
+	 *
+	 * @return the channel, or null for {@code opc.tcp} endpoints
+	 * @throws ParameterException if the endpoint is not valid
+	 * @throws CliException       if the channel cannot be opened
+	 */
+	public EndpointTransport.Channel openTransport(
+			final CommandLine commandLine) {
+		final String value = endpoint == null ? DEFAULT_ENDPOINT : endpoint;
+		final EndpointTransport transport;
+		try {
+			transport = EndpointTransport.find(value);
+		} catch (final IllegalStateException e) {
+			throw CliException.connection(e.getMessage(), e);
+		}
+		if (transport == null) {
+			return null;
+		}
+		final URI uri;
+		try {
+			uri = new URI(value.trim());
+		} catch (final URISyntaxException e) {
+			throw new ParameterException(commandLine,
+					"--endpoint: URL non valido '" + value + "'");
+		}
+		try {
+			return transport.open(uri, connectTimeout(commandLine));
+		} catch (final IllegalArgumentException e) {
+			throw new ParameterException(commandLine,
+					"--endpoint: " + e.getMessage());
+		} catch (final IOException | RuntimeException e) {
+			throw CliException.connection("canale verso " + value
+					+ " non aperto: " + e.getMessage(), e);
+		}
+	}
+
+	/**
 	 * Builds the configuration of the client.
 	 *
 	 * @throws ParameterException if an option is not valid
 	 */
 	public WaldOTAgentClientConfiguration toConfiguration(
 			final CommandLine commandLine) {
+		return toConfiguration(commandLine, null);
+	}
+
+	/**
+	 * Builds the configuration of the client; with a channel of
+	 * {@link #openTransport(CommandLine)} the client connects to its local
+	 * endpoint and forces its URL on the discovered endpoint.
+	 *
+	 * @throws ParameterException if an option is not valid
+	 */
+	public WaldOTAgentClientConfiguration toConfiguration(
+			final CommandLine commandLine,
+			final EndpointTransport.Channel channel) {
 		final WaldOTAgentClientConfiguration configuration = WaldOTAgentClientConfiguration
 				.getDefaultConfiguration();
 		final WaldotClientConfigurationBuilder builder = WaldotClientConfigurationBuilder
 				.from(configuration);
 		try {
-			builder.endpoint(endpoint == null ? DEFAULT_ENDPOINT : endpoint);
+			builder.endpoint(channel != null
+					? channel.endpoint()
+					: endpoint == null ? DEFAULT_ENDPOINT : endpoint);
 			if (securityPolicy != null || securityMode != null) {
 				SecurityPolicy policy = securityPolicy == null
 						? null
@@ -305,7 +365,9 @@ public class ConnectionOptions {
 			if (trustAll) {
 				builder.trustAllServerCertificates(true);
 			}
-			if (forceEndpointUrl != null) {
+			if (channel != null) {
+				builder.forceDiscoveredEndpointUrl(channel.forceEndpointUrl());
+			} else if (forceEndpointUrl != null) {
 				builder.forceDiscoveredEndpointUrl(forceEndpointUrl);
 			}
 			if (applicationUri != null) {

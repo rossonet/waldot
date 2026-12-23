@@ -14,6 +14,7 @@ import org.eclipse.milo.opcua.stack.core.types.builtin.NodeId;
 import net.rossonet.waldot.client.api.WaldOTAgentClientConfiguration;
 import net.rossonet.waldot.client.api.WaldotClient;
 import net.rossonet.waldot.client.api.WaldotClientException;
+import net.rossonet.waldot.cli.spi.EndpointTransport;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.ParameterException;
@@ -26,23 +27,37 @@ import picocli.CommandLine.Spec;
  */
 public abstract class ClientCommand implements Callable<Integer> {
 
-	/** Closes the client once (normal end or shutdown hook). */
+	/**
+	 * Closes the client, then the channel of the transport, once (normal end
+	 * or shutdown hook).
+	 */
 	private static final class Closer implements Runnable {
 
-		private final WaldotClient client;
+		private final EndpointTransport.Channel channel;
 		private final AtomicBoolean closed = new AtomicBoolean();
+		private volatile WaldotClient client;
 
-		Closer(final WaldotClient client) {
-			this.client = client;
+		Closer(final EndpointTransport.Channel channel) {
+			this.channel = channel;
+		}
+
+		void client(final WaldotClient value) {
+			client = value;
 		}
 
 		@Override
 		public void run() {
 			if (closed.compareAndSet(false, true)) {
-				try {
-					client.close();
-				} catch (final RuntimeException e) {
-					// closing anyway
+				final WaldotClient current = client;
+				if (current != null) {
+					try {
+						current.close();
+					} catch (final RuntimeException e) {
+						// closing anyway
+					}
+				}
+				if (channel != null) {
+					channel.close();
 				}
 			}
 		}
@@ -114,25 +129,27 @@ public abstract class ClientCommand implements Callable<Integer> {
 		if (offline != null) {
 			return offline;
 		}
-		final WaldOTAgentClientConfiguration configuration = connectionOptions
-				.toConfiguration(spec.commandLine());
-		configure(configuration);
-		final WaldotClient client = clientFactory.apply(configuration);
-		final Closer closer = new Closer(client);
+		final EndpointTransport.Channel channel = connectionOptions
+				.openTransport(spec.commandLine());
+		final Closer closer = new Closer(channel);
 		final Thread hook = new Thread(closer, "wotctl-shutdown");
 		Runtime.getRuntime().addShutdownHook(hook);
 		try {
+			final WaldOTAgentClientConfiguration configuration = connectionOptions
+					.toConfiguration(spec.commandLine(), channel);
+			configure(configuration);
+			final WaldotClient client = clientFactory.apply(configuration);
+			closer.client(client);
 			try {
 				client.connect(
 						connectionOptions.connectTimeout(spec.commandLine()));
 			} catch (final WaldotClientException e) {
-				throw CliException
-						.connection(
-								"connessione a "
-										+ configuration
-												.getBaseWaldOTOpcEndpoint()
-										+ " non riuscita: " + e.getMessage(),
-								e);
+				throw CliException.connection("connessione a "
+						+ (channel != null
+								? connectionOptions.endpoint() + " ("
+										+ channel.endpoint() + ")"
+								: configuration.getBaseWaldOTOpcEndpoint())
+						+ " non riuscita: " + e.getMessage(), e);
 			}
 			return execute(client, printer);
 		} finally {

@@ -30,6 +30,7 @@ import org.eclipse.milo.opcua.stack.core.types.builtin.ByteString;
 import org.eclipse.milo.opcua.stack.core.types.builtin.LocalizedText;
 import org.eclipse.milo.opcua.stack.core.types.builtin.NodeId;
 import org.eclipse.milo.opcua.stack.core.types.builtin.Variant;
+import org.eclipse.milo.opcua.stack.core.types.structured.EndpointDescription;
 import org.junit.jupiter.api.Test;
 
 import net.rossonet.waldot.client.api.command.ArgumentDescriptor;
@@ -40,6 +41,18 @@ class SupportTest {
 
 	private static ArgumentDescriptor arg(final NodeId type) {
 		return new ArgumentDescriptor("a", type, -1, null);
+	}
+
+	@Test
+	void forcedEndpointUrl() {
+		final EndpointDescription endpoint = new EndpointDescription(
+				"opc.tcp://server-in-container:12686/waldot", null, null, null, null, null, null, null);
+		assertEquals("opc.tcp://rtu.example:12686/waldot",
+				OpcClientConfigurator.forceUrl(endpoint, "rtu.example").getEndpointUrl());
+		assertEquals("opc.tcp://127.0.0.1:41234/waldot",
+				OpcClientConfigurator.forceUrl(endpoint, "127.0.0.1:41234").getEndpointUrl());
+		assertEquals("opc.tcp://127.0.0.1:41234/waldot",
+				OpcClientConfigurator.forceUrl(endpoint, "opc.tcp://127.0.0.1:41234/altro").getEndpointUrl());
 	}
 
 	@Test

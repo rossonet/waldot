@@ -88,6 +88,14 @@ public class AcmePlugin implements WotctlPlugin {
 - **Scoperta**: i plugin si dichiarano in
   `META-INF/services/net.rossonet.waldot.cli.spi.WotctlPlugin` e si trovano con `ServiceLoader`.
   Un nome già usato è un errore.
+- **Trasporti dell'endpoint**: un plugin può gestire endpoint con uno schema diverso da
+  `opc.tcp` (per esempio `ice://<rtu>` della distribuzione `logica`) con
+  `net.rossonet.waldot.cli.spi.EndpointTransport`, dichiarato in
+  `META-INF/services/net.rossonet.waldot.cli.spi.EndpointTransport`. Prima della connessione
+  `ClientCommand` (e `session_open` del server MCP) apre il canale, si collega al suo endpoint
+  locale e forza sull'endpoint scoperto l'host e la porta del canale
+  (`--force-endpoint-url` accetta `HOST`, `HOST:PORTA` o un URL); il canale si chiude con il
+  client.
 - **Comportamento**: i comandi sono normali comandi picocli. Estendono `ClientCommand`
   (connessione, `-o`, codici di uscita) o `CommandGroup`, e ricevono la guida in italiano, i
   codici di uscita e l'autocompletamento del core. `wotctl --version` elenca i plugin.
